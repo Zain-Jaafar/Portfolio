@@ -30,6 +30,30 @@ let ruledLines = new Map([
   ["miniLineRightBottom", "animate-mini-horizontal"], 
 ]);
 
+function hasAnimationRunThisSession() {
+    return sessionStorage.getItem('portfolioAnimationRan') === 'true';
+}
+
+function markAnimationAsRun() {
+    sessionStorage.setItem('portfolioAnimationRan', 'true');
+}
+
+function applyFinalState() {
+    ruledLines.forEach((value, key) => {
+        const line = document.getElementById(key);
+        // Check for mini lines first (most specific)
+        if (key.startsWith('miniLine')) {
+            line.style.width = 'var(--cool-line-offset)';
+            // Keep original height (should already be set by CSS: var(--cool-line-thickness))
+        } else if (key.includes('Left') || key.includes('Right')) {
+            line.style.height = '100vh';  // Vertical lines
+        } else if (key.includes('Top') || key.includes('Bottom')) {
+            line.style.width = '100%';     // Main horizontal lines
+        }
+    });
+    console.log('Lines applied with final state (no animation)');
+}
+
 function runAnimation() {
     if (animationRan) return;
     
@@ -38,7 +62,8 @@ function runAnimation() {
         line.classList.add(value);
     });
     animationRan = true;
-    console.log('Animation triggered');
+    markAnimationAsRun();
+    console.log('Animation triggered for first time this session');
 }
 
 function checkAndRunAnimation() {
@@ -48,15 +73,29 @@ function checkAndRunAnimation() {
     }
 }
 
+function initializeLines() {
+    if (hasAnimationRunThisSession()) {
+        // Instant appearance, no animation
+        applyFinalState();
+    } else {
+        // First time - use existing cross-browser animation logic
+        checkAndRunAnimation();
+    }
+}
+
 // Multiple event listeners for cross-browser compatibility
-document.addEventListener('DOMContentLoaded', checkAndRunAnimation);
+document.addEventListener('DOMContentLoaded', initializeLines);
 document.addEventListener('visibilitychange', function() {
-    console.log('Visibility changed:', document.visibilityState, 'Hidden:', document.hidden, 'Focus:', document.hasFocus());
-    checkAndRunAnimation();
+    if (!hasAnimationRunThisSession()) {
+        console.log('Visibility changed:', document.visibilityState, 'Hidden:', document.hidden, 'Focus:', document.hasFocus());
+        checkAndRunAnimation();
+    }
 });
 window.addEventListener('focus', function() {
-    console.log('Window focus event fired. Document has focus: ' + document.hasFocus()); 
-    checkAndRunAnimation();
+    if (!hasAnimationRunThisSession()) {
+        console.log('Window focus event fired. Document has focus: ' + document.hasFocus()); 
+        checkAndRunAnimation();
+    }
 });
 
 window.addEventListener('blur', function() {
@@ -65,7 +104,7 @@ window.addEventListener('blur', function() {
 
 // Fallback: Check periodically for browsers that need it (Chromium compatibility)
 let fallbackCheck = setInterval(() => {
-    if (document.visibilityState === 'visible' && document.hasFocus() && !animationRan) {
+    if (!hasAnimationRunThisSession() && document.visibilityState === 'visible' && document.hasFocus() && !animationRan) {
         runAnimation();
         clearInterval(fallbackCheck);
     }
