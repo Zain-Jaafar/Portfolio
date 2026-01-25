@@ -30,19 +30,48 @@ let ruledLines = new Map([
   ["miniLineRightBottom", "animate-mini-horizontal"], 
 ]);
 
-
-window.addEventListener('focus', function() {
-  console.log('Document has focus: ' + document.hasFocus()); 
-  if (animationRan == false) {
-    ruledLines.forEach((value, key, mapObject) => {
-      line = document.getElementById(key);
-      line.classList.add(value);
+function runAnimation() {
+    if (animationRan) return;
+    
+    ruledLines.forEach((value, key) => {
+        const line = document.getElementById(key);
+        line.classList.add(value);
     });
-  }
-  animationRan = true;
+    animationRan = true;
+    console.log('Animation triggered');
+}
 
+function checkAndRunAnimation() {
+    // Check if page is visible and has focus
+    if (document.visibilityState === 'visible' && !document.hidden && document.hasFocus()) {
+        runAnimation();
+    }
+}
+
+// Multiple event listeners for cross-browser compatibility
+document.addEventListener('DOMContentLoaded', checkAndRunAnimation);
+document.addEventListener('visibilitychange', function() {
+    console.log('Visibility changed:', document.visibilityState, 'Hidden:', document.hidden, 'Focus:', document.hasFocus());
+    checkAndRunAnimation();
+});
+window.addEventListener('focus', function() {
+    console.log('Window focus event fired. Document has focus: ' + document.hasFocus()); 
+    checkAndRunAnimation();
 });
 
 window.addEventListener('blur', function() {
-  console.log('Document has focus: ' + document.hasFocus()); 
+    console.log('Window blur event fired. Document has focus: ' + document.hasFocus()); 
 });
+
+// Fallback: Check periodically for browsers that need it (Chromium compatibility)
+let fallbackCheck = setInterval(() => {
+    if (document.visibilityState === 'visible' && document.hasFocus() && !animationRan) {
+        runAnimation();
+        clearInterval(fallbackCheck);
+    }
+}, 500);
+
+// Clear fallback check after 10 seconds to prevent indefinite checking
+setTimeout(() => {
+    clearInterval(fallbackCheck);
+}, 10000);
